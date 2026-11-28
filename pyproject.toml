@@ -15,8 +15,11 @@ dev = [
     "pytest>=9.0",
 ]
 
+[project.scripts]
+skill-gap = "analisador.cli:main"
+
 [tool.setuptools.packages.find]
-include = ["extrator*"]
+include = ["extrator*", "analisador*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
