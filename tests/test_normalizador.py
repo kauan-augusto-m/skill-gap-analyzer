@@ -38,9 +38,22 @@ CASOS_TESTE = [
     ("Stack; banco: PostgreSQL! 'Redis'?", "stack banco postgresql redis"),
     ("+ Python", "python"),
     ("# Python", "python"),
+    ("AWS,Azure,GCP", "aws azure gcp"),
+    ("Python;Docker;Kubernetes", "python docker kubernetes"),
+    ("React(Next.js)", "react next.js"),
+    ("“Docker” e ‘Redis’", "docker e redis"),
+    ("* Python\n– Docker\n— AWS\n▪ Go", "python docker aws go"),
+    ("Python*", "python"),
 ]
 
 @pytest.mark.parametrize("entrada, esperado", CASOS_TESTE)
 def test_normalizador(entrada, esperado):
     normalizador = Normalizador()
     assert normalizador.normalizar(entrada) == esperado
+
+
+@pytest.mark.parametrize("entrada_invalida", [None, 123, ["python"]])
+def test_normalizador_rejeita_nao_string(entrada_invalida):
+    normalizador = Normalizador()
+    with pytest.raises(TypeError):
+        normalizador.normalizar(entrada_invalida)
