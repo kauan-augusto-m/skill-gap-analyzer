@@ -1,8 +1,9 @@
 from pathlib import Path
+from io import BytesIO
 
 import pytest
 
-from extrator.leitor_pdf import extrair_texto_pdf
+from extrator.leitor_pdf import extrair_texto_pdf, extrair_texto_pdf_bytes
 
 
 class _PaginaFake:
@@ -44,6 +45,46 @@ def test_extrair_texto_pdf_extensao_invalida(tmp_path: Path):
 
     with pytest.raises(ValueError):
         extrair_texto_pdf(arquivo)
+
+
+def test_extrair_texto_pdf_bytes_concatena_paginas(monkeypatch):
+    monkeypatch.setattr(
+        "extrator.leitor_pdf.PdfReader",
+        lambda _: _ReaderFake(["Java e Spring Boot", "Docker e PostgreSQL"]),
+    )
+
+    texto = extrair_texto_pdf_bytes(b"%PDF-1.4 fake")
+
+    assert "Java e Spring Boot" in texto
+    assert "Docker e PostgreSQL" in texto
+
+
+def test_extrair_texto_pdf_bytes_vazio_levanta_value_error():
+    with pytest.raises(ValueError):
+        extrair_texto_pdf_bytes(b"")
+
+
+def test_extrair_texto_pdf_aceita_bytes(monkeypatch):
+    monkeypatch.setattr(
+        "extrator.leitor_pdf.PdfReader",
+        lambda _: _ReaderFake(["Python, Java"]),
+    )
+
+    texto = extrair_texto_pdf(b"%PDF-1.4 fake")
+
+    assert texto == "Python, Java"
+
+
+def test_extrair_texto_pdf_aceita_binaryio(monkeypatch):
+    monkeypatch.setattr(
+        "extrator.leitor_pdf.PdfReader",
+        lambda _: _ReaderFake(["Python, Java"]),
+    )
+
+    arquivo = BytesIO(b"%PDF-1.4 fake")
+    texto = extrair_texto_pdf(arquivo)
+
+    assert texto == "Python, Java"
 
 
 def test_extrair_texto_pdf_sem_texto_extraivel_levanta_value_error(

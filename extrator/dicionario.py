@@ -15,6 +15,7 @@ class DicionarioHabilidades:
         self._normalizador = normalizador
         self._indice: dict[str, str] = {}
         self._categorias: dict[str, str] = dict(categorias) if categorias else {}
+        self._canonicos: list[str] = []
         self._tamanho_maximo_janela = 0
 
         for nome_canonico, apelidos in dados.items():
@@ -24,6 +25,7 @@ class DicionarioHabilidades:
                 raise ValueError(
                     f"Nome canônico inválido ou vazio: {nome_canonico!r}"
                 )
+            self._canonicos.append(nome_canonico)
 
             termos = [nome_canonico, *apelidos]
             for termo in termos:
@@ -61,6 +63,14 @@ class DicionarioHabilidades:
     def categoria_de(self, nome_canonico: str) -> str | None:
         """Retorna a categoria cadastrada para o nome canônico, ou None."""
         return self._categorias.get(nome_canonico)
+
+    def habilidades_por_categoria(self) -> dict[str, list[str]]:
+        """Retorna os nomes canônicos agrupados por categoria na ordem de cadastro."""
+        agrupado: dict[str, list[str]] = {}
+        for nome_canonico in self._canonicos:
+            categoria = self._categorias.get(nome_canonico) or "Geral"
+            agrupado.setdefault(categoria, []).append(nome_canonico)
+        return agrupado
 
     @property
     def tamanho_maximo_janela(self) -> int:
