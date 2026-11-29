@@ -81,3 +81,15 @@ def test_dicionario_vazio_tem_janela_zero():
     dicionario = DicionarioHabilidades({}, Normalizador())
 
     assert dicionario.tamanho_maximo_janela == 0
+
+
+def test_categoria_de_retorna_categoria_quando_informada():
+    dicionario = DicionarioHabilidades(
+        {"Python": ["py"], "Docker": []},
+        Normalizador(),
+        categorias={"Python": "Linguagens"},
+    )
+
+    assert dicionario.categoria_de("Python") == "Linguagens"
+    assert dicionario.categoria_de("Docker") is None
+    assert dicionario.categoria_de("Inexistente") is None

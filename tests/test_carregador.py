@@ -38,6 +38,9 @@ def test_carregar_dicionario_json_invalido_levanta_value_error(tmp_path: Path):
         '["Python", "Docker"]',
         '{"Python": "py"}',
         '{"Python": [123]}',
+        '{"Linguagens": {"Python": "py"}}',
+        '{"Linguagens": {"Python": [123]}}',
+        '{"": {"Python": []}}',
     ],
 )
 def test_carregar_dicionario_estrutura_invalida_levanta_value_error(
@@ -50,6 +53,42 @@ def test_carregar_dicionario_estrutura_invalida_levanta_value_error(
         carregar_dicionario(arquivo)
 
 
+def test_carregar_dicionario_de_json_categorizado(tmp_path: Path):
+    arquivo = tmp_path / "skills_cat.json"
+    arquivo.write_text(
+        json.dumps(
+            {
+                "Linguagens": {"Python": ["py"]},
+                "Bancos de Dados": {"PostgreSQL": ["postgres"]},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    dicionario = carregar_dicionario(arquivo)
+
+    assert dicionario.resolver("py") == "Python"
+    assert dicionario.resolver("postgres") == "PostgreSQL"
+    assert dicionario.categoria_de("Python") == "Linguagens"
+    assert dicionario.categoria_de("PostgreSQL") == "Bancos de Dados"
+
+
+def test_carregar_dicionario_categorizado_duplicado_levanta_value_error(tmp_path: Path):
+    arquivo = tmp_path / "skills_duplicadas.json"
+    arquivo.write_text(
+        json.dumps(
+            {
+                "Linguagens": {"Python": []},
+                "Outros": {"Python": ["py"]},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError):
+        carregar_dicionario(arquivo)
+
+
 def test_catalogo_padrao_carrega_sem_conflitos():
     dicionario = carregar_dicionario(CAMINHO_CATALOGO_PADRAO)
 
@@ -57,3 +96,6 @@ def test_catalogo_padrao_carrega_sem_conflitos():
     assert dicionario.resolver("aws") == "Amazon Web Services"
     assert dicionario.resolver("postgres") == "PostgreSQL"
     assert dicionario.resolver("k8s") == "Kubernetes"
+    assert dicionario.categoria_de("Python") == "Linguagens"
+    assert dicionario.categoria_de("Spring Boot") == "Frameworks e Bibliotecas"
+    assert dicionario.categoria_de("OOP") == "Conceitos e Arquitetura"
