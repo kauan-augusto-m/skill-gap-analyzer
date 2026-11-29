@@ -1,16 +1,18 @@
 # skill-gap-analyzer
 
-Compara a descrição de uma vaga de tecnologia com as suas habilidades e mostra exatamente o que você já atende e o que falta aprender.
+Compara a descrição de vagas de tecnologia com as suas habilidades (via currículo em PDF, perfil JSON/TXT ou lista direta), diferencia requisitos **obrigatórios** de **diferenciais** e gera um **plano de estudos priorizado** — tanto para uma vaga única quanto para análise de mercado em lote.
 
 ---
 
 ## Funcionalidades
 
-* **Normalização preservando termos técnicos:** remove acentos e pontuação de frase sem descaracterizar termos como `.NET`, `Node.js`, `C++`, `C#`, `CI/CD` e `front-end`.
-* **Resolução de sinônimos:** mapeia apelidos para um nome canônico via catálogo JSON (ex.: `postgres` / `psql` → `PostgreSQL`, `aws` → `Amazon Web Services`, `k8s` → `Kubernetes`).
-* **Extração por janela deslizante (*longest-match first*):** prioriza termos compostos antes de termos menores (ex.: `Spring Boot` antes de `Spring`) e faz fallback em listas separadas por `/` (ex.: `Docker/Kubernetes`), mantendo `CI/CD` intacto.
-* **Análise de aderência e gap:** calcula percentual de cobertura, habilidades em comum, lacunas (*gap*), habilidades extras do perfil e eventuais termos não cadastrados no catálogo.
-* **Zero dependências externas em runtime:** usa apenas a biblioteca padrão do Python (`>= 3.11`).
+* **Normalização preservando termos técnicos:** remove acentos e pontuação de frase sem descaracterizar `.NET`, `Node.js`, `C++`, `C#`, `CI/CD` e `front-end`.
+* **Catálogo categorizado com resolução de sinônimos:** organiza habilidades por categoria em `dados/skills.json` (*Linguagens*, *Frameworks e Bibliotecas*, *Bancos de Dados*, *Cloud e DevOps*, *Testes e Qualidade*, *Conceitos e Arquitetura*, *Dados e BI*) e resolve apelidos para nomes canônicos.
+* **Extração por janela deslizante (*longest-match first*):** prioriza termos compostos antes de termos menores (ex.: `Spring Boot` antes de `Spring`) e faz fallback em listas separadas por `/` (ex.: `Docker/Kubernetes`), mantendo `CI/CD` e `JPA/Hibernate` intactos.
+* **Obrigatórios vs. Diferenciais:** separa automaticamente as seções da vaga, calcula aderência específica para requisitos obrigatórios e diferenciais e prioriza o *gap* obrigatório.
+* **Leitura automática de currículo em PDF:** extrai texto de currículos `.pdf` (via `pypdf`) para identificar automaticamente as habilidades do candidato.
+* **Análise de mercado em lote:** lê uma pasta de vagas (`.txt` / `.md`), calcula a demanda de mercado por tecnologia/categoria e gera um plano de estudos ordenado por impacto.
+* **Exportação flexível:** relatórios em texto no terminal, **Markdown** (`--formato md`) ou **JSON** (`--formato json` / `--json`), com opção de salvar direto em arquivo (`--saida`).
 
 ---
 
@@ -21,14 +23,18 @@ skill-gap-analyzer/
 ├── analisador/
 │   ├── __init__.py
 │   ├── cli.py           # Interface de linha de comando (argparse)
-│   └── comparador.py    # Cálculo de aderência, matches, faltantes e extras
+│   ├── comparador.py    # Cálculo de aderência e gaps por obrigatoriedade
+│   ├── lote.py          # Analisador de mercado em lote e plano de estudos
+│   ├── relatorios.py    # Formatação em texto e Markdown
+│   └── secoes.py        # Parser de seções (obrigatórios vs. diferenciais)
 ├── dados/
-│   └── skills.json      # Catálogo inicial de habilidades e apelidos
+│   └── skills.json      # Catálogo categorizado de habilidades e apelidos
 ├── extrator/
 │   ├── __init__.py
 │   ├── carregador.py    # Leitura e validação do catálogo JSON
-│   ├── dicionario.py    # Índice invertido e detecção de conflitos
+│   ├── dicionario.py    # Índice invertido, categorias e detecção de conflitos
 │   ├── extrator.py      # Extração com janela deslizante
+│   ├── leitor_pdf.py    # Extração de texto de currículos em PDF
 │   └── normalizador.py  # Limpeza e padronização de texto
 ├── tests/               # Suíte de testes unitários e de integração (pytest)
 ├── pyproject.toml
@@ -47,7 +53,7 @@ Requer **Python 3.11+**.
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 
-# 2. Instale as dependências de desenvolvimento (pytest)
+# 2. Instale as dependências (runtime + testes)
 pip install -r requirements-dev.txt
 ```
 
@@ -61,62 +67,73 @@ pip install -e .
 
 ## Como usar
 
-### 1. Passando suas habilidades direto no comando (`--skills`)
+### 1. Analisar uma vaga com currículo em PDF
+
+```powershell
+python -m analisador.cli --vaga vaga.txt --curriculo curriculo.pdf
+```
+
+### 2. Analisar uma vaga passando habilidades ou perfil manual
 
 ```powershell
 python -m analisador.cli --vaga vaga.txt --skills "py, postgres, Git, Docker"
-```
-
-### 2. Usando um arquivo de perfil (`--perfil`)
-
-Formatos aceitos para `--perfil`:
-* **`.txt`:** habilidades separadas por linha, vírgula ou ponto e vírgula.
-* **`.json`:** lista de strings (`["Python", "Docker"]`) ou objeto `{"habilidades": ["Python", "Docker"]}`.
-
-```powershell
 python -m analisador.cli --vaga vaga.txt --perfil perfil.json
 ```
 
-### 3. Lendo a vaga pela entrada padrão (`--vaga -`)
+Formas aceitas para `--perfil`:
+* **`.txt`:** habilidades separadas por linha, vírgula ou ponto e vírgula.
+* **`.json`:** lista de strings (`["Python", "Docker"]`) ou objeto `{"habilidades": ["Python", "Docker"]}`.
+
+### 3. Análise de mercado em lote (pasta de vagas + plano em Markdown)
+
+```powershell
+python -m analisador.cli --vagas pasta_vagas\ --curriculo curriculo.pdf --formato md --saida plano_estudos.md
+```
+
+### 4. Lendo a vaga pela entrada padrão (`--vaga -`) e saída JSON
 
 ```powershell
 @'
-Buscamos dev Python com experiência em PostgreSQL, Docker/Kubernetes, AWS e CI/CD.
-'@ | python -m analisador.cli --vaga - --skills "py, postgres, Git, Elixir"
+Requisitos obrigatórios
+- Python, PostgreSQL e Git
+
+Diferenciais
+- Docker/Kubernetes e AWS
+'@ | python -m analisador.cli --vaga - --skills "py, postgres, Git" --json
 ```
 
-### 4. Saída em JSON e catálogo customizado
-
-```powershell
-python -m analisador.cli --vaga vaga.txt --perfil perfil.json --dicionario dados/skills.json --json
-```
-
-### Exemplo de saída no terminal
+### Exemplo de saída no terminal (vaga única)
 
 ```text
-Aderência à vaga: 33.3%
+Aderência geral à vaga: 60.0%
+Aderência nos requisitos obrigatórios: 100.0%
+Aderência nos diferenciais: 0.0%
 
-Exigidas pela vaga (6): Python, PostgreSQL, Docker, Kubernetes, Amazon Web Services, CI/CD
-Em comum (2): Python, PostgreSQL
-Falta aprender (4): Docker, Kubernetes, Amazon Web Services, CI/CD
-Extras do seu perfil (1): Git
-Não reconhecidas no catálogo (1): Elixir
+Exigidas pela vaga (15): Java, REST, SQL, PostgreSQL, MySQL, Git, HTML, CSS, JavaScript, Spring Boot, JPA/Hibernate, Docker, JUnit, CI/CD, Redis
+Em comum (9): Java, REST, SQL, PostgreSQL, MySQL, Git, HTML, CSS, JavaScript
+Falta aprender - Obrigatórias (0): nenhuma
+Falta aprender - Diferenciais (6): Spring Boot, JPA/Hibernate, Docker, JUnit, CI/CD, Redis
+Extras do seu perfil (0): nenhuma
 ```
 
 ---
 
-## Personalizando o catálogo (`dados/skills.json`)
+## Personalizando o catálogo ([dados/skills.json](dados/skills.json))
 
-O arquivo [dados/skills.json](dados/skills.json) mapeia cada nome canônico para uma lista de apelidos:
+O arquivo [dados/skills.json](dados/skills.json) organiza as habilidades por categoria:
 
 ```json
 {
-  "PostgreSQL": ["postgres", "psql"],
-  "Amazon Web Services": ["aws"]
+  "Bancos de Dados": {
+    "PostgreSQL": ["postgres", "psql"]
+  },
+  "Cloud e DevOps": {
+    "Amazon Web Services": ["aws"]
+  }
 }
 ```
 
-Para adicionar novas tecnologias ou sinônimos, basta editar o JSON (se houver conflito de um mesmo apelido apontando para duas habilidades diferentes, `DicionarioHabilidades` levanta `ValueError` automaticamente).
+Também há suporte retroativo para catálogos planos (`{"PostgreSQL": ["postgres", "psql"]}`). Se um mesmo apelido ou habilidade aparecer em conflito, `DicionarioHabilidades` levanta `ValueError` automaticamente.
 
 ---
 
@@ -133,9 +150,9 @@ pytest -v -W error
 ## Roadmap
 
 * [x] Normalização de texto técnico e índice invertido com detecção de conflitos
-* [x] Extrator com janela deslizante e catálogo inicial (`dados/skills.json`)
-* [x] Comparador de gap e CLI com saída textual e JSON
-* [ ] Diferenciar requisitos **obrigatórios** vs. **diferenciais/desejáveis**
-* [ ] Extrair habilidades diretamente de currículos em **PDF**
-* [ ] Ampliar e categorizar o catálogo de habilidades
-* [ ] Analisar múltiplas vagas para ranquear prioridades de estudo
+* [x] Extrator com janela deslizante e catálogo categorizado (`dados/skills.json`)
+* [x] Diferenciação entre requisitos **obrigatórios** e **diferenciais/desejáveis**
+* [x] Leitura automática de currículos em **PDF**
+* [x] Análise de mercado em lote com ranking e exportação em Markdown/JSON
+* [ ] API REST com **FastAPI** e interface web leve em HTML/CSS/JS
+* [ ] Coletor automático de vagas para sugerir lacunas direto a partir de buscas do mercado

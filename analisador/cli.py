@@ -6,8 +6,20 @@ from dataclasses import asdict
 from pathlib import Path
 
 from analisador.comparador import AnalisadorGap, ResultadoAnalise
+from analisador.lote import (
+    AnalisadorMercado,
+    ResultadoMercado,
+    carregar_vagas_diretorio,
+)
+from analisador.relatorios import (
+    formatar_analise_markdown,
+    formatar_analise_texto,
+    formatar_mercado_markdown,
+    formatar_mercado_texto,
+)
 from extrator.carregador import CAMINHO_CATALOGO_PADRAO, carregar_dicionario
 from extrator.extrator import ExtratorHabilidades
+from extrator.leitor_pdf import extrair_texto_pdf
 from extrator.normalizador import Normalizador
 
 
@@ -16,27 +28,39 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = _criar_parser()
     args = parser.parse_args(argv)
 
-    if args.perfil is None and args.skills is None:
-        parser.error("Informe --perfil ou --skills com suas habilidades.")
+    if args.curriculo is None and args.perfil is None and args.skills is None:
+        parser.error("Informe --curriculo, --perfil ou --skills com suas habilidades.")
+
+    formato = "json" if args.json else args.formato
 
     try:
-        texto_vaga = _ler_texto_vaga(args.vaga)
-        habilidades_candidato = _coletar_habilidades_candidato(
-            args.perfil, args.skills
-        )
         normalizador = Normalizador()
         dicionario = carregar_dicionario(args.dicionario, normalizador)
         extrator = ExtratorHabilidades(dicionario, normalizador)
+        habilidades_candidato = _coletar_habilidades_candidato(
+            args.curriculo, args.perfil, args.skills, extrator
+        )
         analisador = AnalisadorGap(extrator, dicionario)
-        resultado = analisador.analisar(texto_vaga, habilidades_candidato)
+
+        if args.vagas is not None:
+            vagas = carregar_vagas_diretorio(args.vagas)
+            mercado = AnalisadorMercado(analisador, dicionario)
+            resultado_mercado = mercado.analisar_lote(vagas, habilidades_candidato)
+            conteudo_saida = _renderizar_mercado(resultado_mercado, formato)
+        else:
+            texto_vaga = _ler_texto_vaga(args.vaga)
+            resultado = analisador.analisar(texto_vaga, habilidades_candidato)
+            conteudo_saida = _renderizar_vaga(resultado, formato)
+
+        if args.saida is not None:
+            args.saida.parent.mkdir(parents=True, exist_ok=True)
+            args.saida.write_text(conteudo_saida, encoding="utf-8")
+            print(f"Relatório salvo em: {args.saida}")
+        else:
+            print(conteudo_saida)
     except (FileNotFoundError, ValueError) as erro:
         print(f"Erro: {erro}", file=sys.stderr)
         return 1
-
-    if args.json:
-        print(json.dumps(asdict(resultado), ensure_ascii=False, indent=2))
-    else:
-        print(_formatar_relatorio(resultado))
 
     return 0
 
@@ -44,18 +68,30 @@ def main(argv: Sequence[str] | None = None) -> int:
 def _criar_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skill-gap",
-        description="Compara uma vaga com as suas habilidades e mostra o que falta aprender.",
+        description="Compara vagas com as suas habilidades e gera plano de estudo priorizado.",
     )
-    parser.add_argument(
+    grupo_vagas = parser.add_mutually_exclusive_group(required=True)
+    grupo_vagas.add_argument(
         "--vaga",
-        required=True,
         help="Caminho para o arquivo da vaga (.txt/.md) ou '-' para ler da entrada padrão.",
+    )
+    grupo_vagas.add_argument(
+        "--vagas",
+        type=Path,
+        help="Pasta contendo arquivos de vagas (.txt/.md) para análise de mercado em lote.",
+    )
+
+    parser.add_argument(
+        "--curriculo",
+        type=Path,
+        default=None,
+        help="Arquivo de currículo (.pdf, .txt ou .md) para extrair habilidades automaticamente.",
     )
     parser.add_argument(
         "--perfil",
         type=Path,
         default=None,
-        help="Arquivo .json ou .txt com as suas habilidades.",
+        help="Arquivo .json ou .txt com a lista explícita das suas habilidades.",
     )
     parser.add_argument(
         "--skills",
@@ -69,9 +105,21 @@ def _criar_parser() -> argparse.ArgumentParser:
         help="Caminho para um catálogo JSON de habilidades customizado.",
     )
     parser.add_argument(
+        "--formato",
+        choices=("texto", "md", "json"),
+        default="texto",
+        help="Formato de saída do relatório (padrão: texto).",
+    )
+    parser.add_argument(
         "--json",
         action="store_true",
-        help="Exibe o resultado em formato JSON.",
+        help="Atalho para --formato json.",
+    )
+    parser.add_argument(
+        "--saida",
+        type=Path,
+        default=None,
+        help="Caminho de arquivo para salvar o relatório gerado.",
     )
     return parser
 
@@ -87,14 +135,37 @@ def _ler_texto_vaga(origem: str) -> str:
 
 
 def _coletar_habilidades_candidato(
-    caminho_perfil: Path | None, skills_inline: str | None
+    caminho_curriculo: Path | None,
+    caminho_perfil: Path | None,
+    skills_inline: str | None,
+    extrator: ExtratorHabilidades,
 ) -> list[str]:
     habilidades: list[str] = []
+    if caminho_curriculo is not None:
+        habilidades.extend(_extrair_habilidades_curriculo(caminho_curriculo, extrator))
     if caminho_perfil is not None:
         habilidades.extend(_carregar_habilidades_perfil(caminho_perfil))
     if skills_inline is not None:
         habilidades.extend(_quebrar_lista_skills(skills_inline))
     return habilidades
+
+
+def _extrair_habilidades_curriculo(
+    caminho: Path, extrator: ExtratorHabilidades
+) -> list[str]:
+    if not caminho.is_file():
+        raise FileNotFoundError(f"Arquivo de currículo não encontrado: {caminho}")
+
+    extensao = caminho.suffix.lower()
+    if extensao == ".pdf":
+        texto = extrair_texto_pdf(caminho)
+    elif extensao in {".txt", ".md"}:
+        texto = caminho.read_text(encoding="utf-8")
+    else:
+        raise ValueError(
+            f"Formato de currículo não suportado: '{caminho.name}'. Use .pdf, .txt ou .md."
+        )
+    return extrator.extrair(texto)
 
 
 def _carregar_habilidades_perfil(caminho: Path) -> list[str]:
@@ -129,25 +200,20 @@ def _quebrar_lista_skills(texto: str) -> list[str]:
     return [linha.strip() for linha in texto_padronizado.splitlines() if linha.strip()]
 
 
-def _formatar_relatorio(resultado: ResultadoAnalise) -> str:
-    linhas = [
-        f"Aderência à vaga: {resultado.aderencia:.1f}%",
-        "",
-        f"Exigidas pela vaga ({len(resultado.requeridas)}): {_formatar_lista(resultado.requeridas)}",
-        f"Em comum ({len(resultado.em_comum)}): {_formatar_lista(resultado.em_comum)}",
-        f"Falta aprender ({len(resultado.faltantes)}): {_formatar_lista(resultado.faltantes)}",
-        f"Extras do seu perfil ({len(resultado.extras)}): {_formatar_lista(resultado.extras)}",
-    ]
-    if resultado.nao_reconhecidas:
-        linhas.append(
-            f"Não reconhecidas no catálogo ({len(resultado.nao_reconhecidas)}): "
-            f"{_formatar_lista(resultado.nao_reconhecidas)}"
-        )
-    return "\n".join(linhas)
+def _renderizar_vaga(resultado: ResultadoAnalise, formato: str) -> str:
+    if formato == "json":
+        return json.dumps(asdict(resultado), ensure_ascii=False, indent=2)
+    if formato == "md":
+        return formatar_analise_markdown(resultado)
+    return formatar_analise_texto(resultado)
 
 
-def _formatar_lista(itens: Sequence[str]) -> str:
-    return ", ".join(itens) if itens else "nenhuma"
+def _renderizar_mercado(mercado: ResultadoMercado, formato: str) -> str:
+    if formato == "json":
+        return json.dumps(asdict(mercado), ensure_ascii=False, indent=2)
+    if formato == "md":
+        return formatar_mercado_markdown(mercado)
+    return formatar_mercado_texto(mercado)
 
 
 if __name__ == "__main__":

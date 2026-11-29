@@ -101,3 +101,75 @@ def test_cli_retorna_erro_de_uso_sem_perfil_nem_skills(tmp_path: Path):
         assert False, "Era esperado SystemExit quando faltam --perfil e --skills"
     except SystemExit as erro:
         assert erro.code == 2
+
+
+def test_cli_com_curriculo_pdf_e_secoes(tmp_path: Path, monkeypatch, capsys):
+    vaga = tmp_path / "vaga.txt"
+    vaga.write_text(
+        "Requisitos obrigatórios\n- Java\n- SQL\nDiferenciais\n- Docker\n",
+        encoding="utf-8",
+    )
+    curriculo = tmp_path / "curriculo.pdf"
+    curriculo.write_bytes(b"%PDF-1.4 fake")
+
+    monkeypatch.setattr(
+        "analisador.cli.extrair_texto_pdf",
+        lambda _: "Desenvolvedor com experiência prática em Java, PostgreSQL e SQL.",
+    )
+
+    codigo = main(
+        ["--vaga", str(vaga), "--curriculo", str(curriculo), "--json"]
+    )
+
+    payload = json.loads(capsys.readouterr().out)
+    assert codigo == 0
+    assert payload["aderencia_obrigatorias"] == 100.0
+    assert payload["faltantes_diferenciais"] == ["Docker"]
+
+
+def test_cli_modo_lote_exportando_markdown(tmp_path: Path, capsys):
+    pasta_vagas = tmp_path / "vagas"
+    pasta_vagas.mkdir()
+    (pasta_vagas / "vaga1.txt").write_text(
+        "Requisitos obrigatórios\n- Java\n- Spring Boot",
+        encoding="utf-8",
+    )
+    (pasta_vagas / "vaga2.txt").write_text(
+        "Requisitos obrigatórios\n- Java\n- Spring Boot\nDiferenciais\n- Docker",
+        encoding="utf-8",
+    )
+    saida = tmp_path / "plano.md"
+
+    codigo = main(
+        [
+            "--vagas",
+            str(pasta_vagas),
+            "--skills",
+            "Java",
+            "--formato",
+            "md",
+            "--saida",
+            str(saida),
+        ]
+    )
+
+    capturado = capsys.readouterr()
+    assert codigo == 0
+    assert saida.is_file()
+    conteudo_md = saida.read_text(encoding="utf-8")
+    assert "# Análise de Mercado" in conteudo_md
+    assert "Spring Boot" in conteudo_md
+    assert str(saida) in capturado.out
+
+
+def test_cli_rejeita_vaga_e_vagas_juntos(tmp_path: Path):
+    vaga = tmp_path / "vaga.txt"
+    vaga.write_text("Java", encoding="utf-8")
+    pasta = tmp_path / "vagas"
+    pasta.mkdir()
+
+    try:
+        main(["--vaga", str(vaga), "--vagas", str(pasta), "--skills", "Java"])
+        assert False, "Era esperado SystemExit para argumentos mutuamente exclusivos"
+    except SystemExit as erro:
+        assert erro.code == 2
