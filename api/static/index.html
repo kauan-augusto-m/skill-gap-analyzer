@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101a2d">
+  <title>Skill Gap Analyzer</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <script defer src="/static/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Skill Gap Analyzer, início">
+      <span class="brand-mark" aria-hidden="true">S</span>
+      <span>Skill Gap <strong>Analyzer</strong></span>
+    </a>
+    <a class="docs-link" href="/docs" target="_blank" rel="noreferrer">API docs <span aria-hidden="true">↗</span></a>
+  </header>
+
+  <main class="shell">
+    <section class="intro">
+      <p class="eyebrow">PLANEJE SEU PRÓXIMO PASSO</p>
+      <h1>Encontre o que falta<br><span>para chegar mais perto.</span></h1>
+      <p class="intro-copy">Compare seu perfil com uma vaga ou descubra as habilidades que mais aparecem nas oportunidades.</p>
+    </section>
+
+    <form id="analyzer-form" class="workspace" novalidate>
+      <div class="form-column">
+        <section class="panel">
+          <div class="section-heading">
+            <span class="step">01</span>
+            <div><h2>Seu perfil</h2><p>Use um currículo em PDF ou informe suas habilidades.</p></div>
+          </div>
+          <div class="segmented" role="radiogroup" aria-label="Fonte do perfil">
+            <label class="segment"><input type="radio" name="profile-mode" value="pdf" checked><span>Currículo PDF</span></label>
+            <label class="segment"><input type="radio" name="profile-mode" value="manual"><span>Habilidades</span></label>
+          </div>
+          <div id="pdf-fields" class="profile-fields">
+            <label class="upload-box" for="resume-file">
+              <span class="upload-icon" aria-hidden="true">↑</span>
+              <span class="upload-title" id="file-label">Escolha um PDF ou arraste aqui</span>
+              <span class="upload-hint">PDF · até 10 MB · processado em memória</span>
+              <input id="resume-file" name="curriculo" type="file" accept="application/pdf,.pdf">
+            </label>
+          </div>
+          <div id="manual-fields" class="profile-fields" hidden>
+            <label class="field-label" for="skill-input">Adicionar habilidade</label>
+            <div class="skill-entry">
+              <input id="skill-input" type="text" list="skills-suggestions" placeholder="Ex.: Python, Docker" autocomplete="off">
+              <datalist id="skills-suggestions"></datalist>
+              <button id="add-skill" class="button button-secondary" type="button">Adicionar</button>
+            </div>
+            <div id="selected-skills" class="skill-chips" aria-label="Habilidades selecionadas"></div>
+            <p class="field-note">Digite uma habilidade e pressione Enter ou Adicionar.</p>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="section-heading">
+            <span class="step">02</span>
+            <div><h2>O que quer analisar?</h2><p>Escolha uma vaga ou compare várias oportunidades.</p></div>
+          </div>
+          <div class="segmented" role="radiogroup" aria-label="Modo de análise">
+            <label class="segment"><input type="radio" name="analysis-mode" value="single" checked><span>Vaga única</span></label>
+            <label class="segment"><input type="radio" name="analysis-mode" value="batch"><span>Análise em lote</span></label>
+          </div>
+          <div id="single-fields" class="job-fields">
+            <label class="field-label" for="job-description">Descrição da vaga</label>
+            <textarea id="job-description" rows="9" placeholder="Cole aqui a descrição completa, incluindo requisitos e diferenciais..."></textarea>
+          </div>
+          <div id="batch-fields" class="job-fields" hidden>
+            <label class="field-label" for="batch-descriptions">Descrições das vagas</label>
+            <textarea id="batch-descriptions" rows="9" placeholder="Cole as descrições das vagas. Separe cada uma com uma linha contendo ---"></textarea>
+            <p class="field-note">Use uma linha com --- entre cada descrição.</p>
+          </div>
+        </section>
+        <div id="error-message" class="error-message" role="alert" hidden></div>
+        <button id="submit-button" class="button button-primary" type="submit">
+          <span class="button-label">Analisar compatibilidade</span><span class="button-arrow" aria-hidden="true">→</span>
+        </button>
+        <p class="privacy-note"><span aria-hidden="true">♢</span> Seu currículo é processado em memória e não fica armazenado.</p>
+      </div>
+
+      <aside class="results-column">
+        <div class="results-heading">
+          <div><p class="eyebrow">SEU DIAGNÓSTICO</p><h2>Resultados</h2></div>
+          <button id="export-button" class="button button-export" type="button" disabled>Exportar .md <span aria-hidden="true">↓</span></button>
+        </div>
+        <div id="results" class="results-body" aria-live="polite" aria-busy="false">
+          <div class="empty-state">
+            <div class="empty-illustration" aria-hidden="true"><span></span><span></span><span></span></div>
+            <h3>Seu próximo passo começa aqui</h3>
+            <p>Informe seu perfil e uma ou mais vagas para ver seu diagnóstico.</p>
+          </div>
+        </div>
+      </aside>
+    </form>
+    <footer>Skill Gap Analyzer <span>·</span> Uma ferramenta para orientar seu desenvolvimento profissional.</footer>
+  </main>
+</body>
+</html>

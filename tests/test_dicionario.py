@@ -93,3 +93,18 @@ def test_categoria_de_retorna_categoria_quando_informada():
     assert dicionario.categoria_de("Python") == "Linguagens"
     assert dicionario.categoria_de("Docker") is None
     assert dicionario.categoria_de("Inexistente") is None
+
+
+def test_habilidades_por_categoria_agrupa_canonicos():
+    dicionario = DicionarioHabilidades(
+        {"Python": ["py"], "Java": [], "Docker": []},
+        Normalizador(),
+        categorias={"Python": "Linguagens", "Java": "Linguagens"},
+    )
+
+    agrupado = dicionario.habilidades_por_categoria()
+
+    assert agrupado == {
+        "Linguagens": ["Python", "Java"],
+        "Geral": ["Docker"],
+    }

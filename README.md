@@ -147,6 +147,26 @@ pytest -v -W error
 
 ---
 
+## API REST e interface Web (v3.1)
+
+Instale as dependências e inicie o servidor na raiz do repositório:
+
+```powershell
+pip install -r requirements-dev.txt
+python -m uvicorn api.main:app --reload
+```
+
+A interface fica em `http://localhost:8000` e a documentação Swagger em `http://localhost:8000/docs`.
+
+A API aceita `multipart/form-data`:
+
+* `GET /health`: estado do serviço.
+* `GET /skills`: catálogo por categoria para autocomplete.
+* `POST /analisar`: `descricao_vaga` e exatamente um perfil: `curriculo` (PDF, até 10 MB) ou `habilidades_json` (array JSON, por exemplo `["Python", "Docker"]`).
+* `POST /analisar-lote`: até 15 vagas em `vagas_json` (array JSON de objetos `{"titulo": "...", "descricao": "..."}`) e exatamente um perfil: `curriculo` ou `habilidades_json`.
+
+A API limita o corpo de cada requisição a 16 MB e mantém o PDF em memória durante o processamento; currículos não são persistidos no servidor. A resposta inclui percentuais de aderência, habilidades encontradas/ausentes e relatório em Markdown. A interface permite exportar esse relatório como `.md`; no modo em lote, separe as descrições com uma linha contendo `---`.
+
 ## Roadmap
 
 * [x] Normalização de texto técnico e índice invertido com detecção de conflitos
@@ -154,5 +174,5 @@ pytest -v -W error
 * [x] Diferenciação entre requisitos **obrigatórios** e **diferenciais/desejáveis**
 * [x] Leitura automática de currículos em **PDF**
 * [x] Análise de mercado em lote com ranking e exportação em Markdown/JSON
-* [ ] API REST com **FastAPI** e interface web leve em HTML/CSS/JS
+* [x] API REST com **FastAPI** e interface web leve em HTML/CSS/JS
 * [ ] Coletor automático de vagas para sugerir lacunas direto a partir de buscas do mercado
