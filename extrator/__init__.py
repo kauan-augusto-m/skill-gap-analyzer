@@ -1,6 +1,7 @@
 from extrator.carregador import CAMINHO_CATALOGO_PADRAO, carregar_dicionario
 from extrator.dicionario import DicionarioHabilidades
 from extrator.extrator import ExtratorHabilidades
+from extrator.leitor_pdf import extrair_texto_pdf
 from extrator.normalizador import Normalizador
 
 __all__ = [
@@ -9,4 +10,5 @@ __all__ = [
     "ExtratorHabilidades",
     "Normalizador",
     "carregar_dicionario",
+    "extrair_texto_pdf",
 ]

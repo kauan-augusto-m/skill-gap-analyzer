@@ -1,1 +1,1 @@
-﻿# Sem dependências externas de runtime até o momento (apenas biblioteca padrão Python).
+﻿pypdf==7.2.0
