@@ -80,3 +80,48 @@ def test_analisar_vaga_sem_habilidades_detectadas_retorna_zero():
     assert resultado.faltantes == ()
     assert resultado.extras == ("Python",)
     assert resultado.aderencia == 0.0
+
+
+def test_analisar_separa_obrigatorias_e_diferenciais_com_precedencia():
+    analisador = _criar_analisador()
+    vaga = """
+    Requisitos obrigatórios
+    - Python
+    - PostgreSQL
+
+    Diferenciais
+    - Python
+    - Docker
+    - AWS
+    """
+
+    resultado = analisador.analisar(vaga, ["Python", "PostgreSQL"])
+
+    assert resultado.obrigatorias == ("Python", "PostgreSQL")
+    assert resultado.diferenciais == ("Docker", "Amazon Web Services")
+    assert resultado.faltantes_obrigatorias == ()
+    assert resultado.faltantes_diferenciais == ("Docker", "Amazon Web Services")
+    assert resultado.faltantes == ("Docker", "Amazon Web Services")
+    assert resultado.aderencia_obrigatorias == 100.0
+    assert resultado.aderencia_diferenciais == 0.0
+    assert resultado.aderencia == 50.0
+
+
+def test_analisar_prioriza_faltantes_obrigatorias_antes_de_diferenciais():
+    analisador = _criar_analisador()
+    vaga = """
+    Diferenciais
+    - AWS
+
+    Requisitos obrigatórios
+    - Python
+    - Docker
+    """
+
+    resultado = analisador.analisar(vaga, ["Python"])
+
+    assert resultado.faltantes_obrigatorias == ("Docker",)
+    assert resultado.faltantes_diferenciais == ("Amazon Web Services",)
+    assert resultado.faltantes == ("Docker", "Amazon Web Services")
+    assert resultado.aderencia_obrigatorias == 50.0
+    assert resultado.aderencia_diferenciais == 0.0
