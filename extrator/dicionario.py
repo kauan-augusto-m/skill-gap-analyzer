@@ -10,9 +10,11 @@ class DicionarioHabilidades:
         self,
         dados: Mapping[str, Iterable[str]],
         normalizador: Normalizador,
+        categorias: Mapping[str, str] | None = None,
     ) -> None:
         self._normalizador = normalizador
         self._indice: dict[str, str] = {}
+        self._categorias: dict[str, str] = dict(categorias) if categorias else {}
         self._tamanho_maximo_janela = 0
 
         for nome_canonico, apelidos in dados.items():
@@ -55,6 +57,10 @@ class DicionarioHabilidades:
         if not chave:
             return None
         return self._indice.get(chave)
+
+    def categoria_de(self, nome_canonico: str) -> str | None:
+        """Retorna a categoria cadastrada para o nome canônico, ou None."""
+        return self._categorias.get(nome_canonico)
 
     @property
     def tamanho_maximo_janela(self) -> int:
