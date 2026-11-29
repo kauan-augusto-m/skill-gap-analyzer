@@ -1,6 +1,7 @@
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+from analisador.secoes import separar_secoes_vaga
 from extrator.dicionario import DicionarioHabilidades
 from extrator.extrator import ExtratorHabilidades
 
@@ -16,6 +17,12 @@ class ResultadoAnalise:
     extras: tuple[str, ...]
     nao_reconhecidas: tuple[str, ...]
     aderencia: float
+    obrigatorias: tuple[str, ...] = ()
+    diferenciais: tuple[str, ...] = ()
+    faltantes_obrigatorias: tuple[str, ...] = ()
+    faltantes_diferenciais: tuple[str, ...] = ()
+    aderencia_obrigatorias: float = 0.0
+    aderencia_diferenciais: float = 0.0
 
 
 class AnalisadorGap:
@@ -33,7 +40,16 @@ class AnalisadorGap:
         self, texto_vaga: str, habilidades_candidato: Iterable[str]
     ) -> ResultadoAnalise:
         """Calcula compatibilidade e lacunas entre a vaga e o perfil informado."""
-        requeridas = tuple(self._extrator.extrair(texto_vaga))
+        secoes = separar_secoes_vaga(texto_vaga)
+        obrigatorias = tuple(self._extrator.extrair(secoes.obrigatorias))
+        conjunto_obrigatorias = set(obrigatorias)
+        diferenciais = tuple(
+            skill
+            for skill in self._extrator.extrair(secoes.diferenciais)
+            if skill not in conjunto_obrigatorias
+        )
+        requeridas = obrigatorias + diferenciais
+
         candidato, nao_reconhecidas = self._resolver_habilidades_candidato(
             habilidades_candidato
         )
@@ -44,16 +60,15 @@ class AnalisadorGap:
         em_comum = tuple(
             skill for skill in requeridas if skill in conjunto_candidato
         )
-        faltantes = tuple(
-            skill for skill in requeridas if skill not in conjunto_candidato
+        faltantes_obrigatorias = tuple(
+            skill for skill in obrigatorias if skill not in conjunto_candidato
         )
+        faltantes_diferenciais = tuple(
+            skill for skill in diferenciais if skill not in conjunto_candidato
+        )
+        faltantes = faltantes_obrigatorias + faltantes_diferenciais
         extras = tuple(
             skill for skill in candidato if skill not in conjunto_requeridas
-        )
-        aderencia = (
-            round((len(em_comum) / len(requeridas)) * 100, 1)
-            if requeridas
-            else 0.0
         )
 
         return ResultadoAnalise(
@@ -63,7 +78,19 @@ class AnalisadorGap:
             faltantes=faltantes,
             extras=extras,
             nao_reconhecidas=nao_reconhecidas,
-            aderencia=aderencia,
+            aderencia=_calcular_percentual(len(em_comum), len(requeridas)),
+            obrigatorias=obrigatorias,
+            diferenciais=diferenciais,
+            faltantes_obrigatorias=faltantes_obrigatorias,
+            faltantes_diferenciais=faltantes_diferenciais,
+            aderencia_obrigatorias=_calcular_percentual(
+                len(obrigatorias) - len(faltantes_obrigatorias),
+                len(obrigatorias),
+            ),
+            aderencia_diferenciais=_calcular_percentual(
+                len(diferenciais) - len(faltantes_diferenciais),
+                len(diferenciais),
+            ),
         )
 
     def _resolver_habilidades_candidato(
@@ -92,3 +119,9 @@ class AnalisadorGap:
                 nao_reconhecidas.append(termo)
 
         return tuple(reconhecidas), tuple(nao_reconhecidas)
+
+
+def _calcular_percentual(atendidas: int, total: int) -> float:
+    if total == 0:
+        return 0.0
+    return round((atendidas / total) * 100, 1)
